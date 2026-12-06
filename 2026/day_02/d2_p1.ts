@@ -4,22 +4,16 @@ import { readFileSync } from "node:fs";
 const INPUT_FILE: string = import.meta.filename.replace(/_p\d\.ts$/, "_input.txt");
 const program: string = readFileSync(INPUT_FILE, "utf8").trimEnd();
 
-const pattern: string = "roygbv";
-let position: string = 'r';
-let distance_total: number = 0;
+const PATTERN: string = "roygbv";
 
-for (const move of program) {
-    const currentIndex = pattern.indexOf(position);
-    const moveIndex = pattern.indexOf(move);
-    let distance: number = moveIndex - currentIndex;
-    if (distance <= 0) {
-        distance += pattern.length;
-    }
-    console.log(`Move from ${position} to ${move}: distance = ${distance}`);
-    distance_total += distance;
-    position = move;
+let position: number = 0; // index into PATTERN: the robot starts on red
+let totalDistance: number = 0;
+for (const color of program) {
+    const target = PATTERN.indexOf(color);
+    totalDistance += (target - position + PATTERN.length) % PATTERN.length || PATTERN.length;
+    position = target;
 }
 
-console.log(`Answer: ${distance_total}`);
+console.log(`Answer: ${totalDistance}`);
 
 // personal solution: 3585
