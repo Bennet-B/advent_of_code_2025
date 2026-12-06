@@ -1,0 +1,24 @@
+{
+    "compilerOptions": {
+        // --- How strict the type checking is ---------------------------------
+        "strict": true,                         // the equivalent of pyright strict: no implicit any, null/undefined must be handled
+        "noImplicitReturns": true,              // every path of a function must return
+        "noFallthroughCasesInSwitch": true,     // a switch case must end with break/return
+        "noUncheckedIndexedAccess": false,      // true = arr[i] has type "T | undefined" (safer, but a check or "!" on almost every index)
+
+        // --- Node runs the .ts files itself, tsc only checks them ------------
+        "noEmit": true,                         // never write .js files
+        "erasableSyntaxOnly": true,             // forbid TS features Node cannot strip (enum, namespace)
+        "verbatimModuleSyntax": true,           // type-only imports must be written "import type"
+        "allowImportingTsExtensions": true,     // import "./helper.ts" with the extension, as Node needs it
+
+        // --- Language level --------------------------------------------------
+        "target": "esnext",
+        "module": "nodenext",
+        "moduleDetection": "force",             // every file is its own module, so d1_p1.ts and d1_p2.ts can both declare "input"
+        "lib": ["esnext"],                      // no browser types (document, window)
+        "types": ["node"],
+        "skipLibCheck": true
+    },
+    "include": ["20*/**/*.ts"]
+}
