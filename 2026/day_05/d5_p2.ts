@@ -2,69 +2,51 @@ import { readFileSync } from "node:fs";
 
 // Reads the input file next to this script: dN_pM.ts -> dN_input.txt.
 const INPUT_FILE: string = import.meta.filename.replace(/_p\d\.ts$/, "_input.txt");
-const buttons: string[] = readFileSync(INPUT_FILE, "utf8").trimEnd().split(' ');
+const labels: string[] = readFileSync(INPUT_FILE, "utf8").trim().split(/\s+/);
 
-function applyButton(value: number, button: string): number{
-    let result: number;
-    //[*9] muliply by number, [/7] divide by number, [6] appends number, [oct] converts to octal, [bksp] removes rightmost digit, [2->3] replaces digits
-    if (button === "[oct]")
-        result = parseInt(value.toString(8), 10)
-    else if (/\[\*\d+\]/.test(button)) {
-        const num = parseInt(button.match(/\d+/)![0]);
-        result = value * num;
-    }
-    else if (/\[\/\d+\]/.test(button)) {
-        const num = parseInt(button.match(/\d+/)![0]);
-        result = Math.floor(value / num);
-    }
-    else if (/\[\d+\]/.test(button)) {
-        const num = parseInt(button.match(/\d+/)![0]);
-        if (value === 0)
-            result = num;
-        result = parseInt(value.toString() + num.toString());
-    }
-    else if (button === "[bksp]") {
-        result = Math.floor(value / 10);
-    }
-    else if (/\[\d+->\d+\]/.test(button)) {
-        const [from, to] = button.match(/\d+/g)!.map(Number);
-        result = parseInt(value.toString().replace(new RegExp(from.toString(), "g"), to.toString()));
-    }
-    else
-        throw new Error(`Unknown button: ${button}`);
+const MAX_VALUE: number = 9999; // the screen shows at most four digits
 
-    if (result.toString().length > 4) // is modulo here better?
-        result = value;
-    return result;
+/** What a button does to the displayed value. */
+type Button = (value: number) => number;
+
+/** Parses a label like `[7]`, `[*9]`, `[/2]`, `[1->9]`, `[oct]` or `[bksp]` into its button. */
+function parseButton(label: string): Button {
+    if (label === "[oct]")
+        return value => Number(value.toString(8));
+    if (label === "[bksp]")
+        return value => Math.floor(value / 10);
+
+    const match = /^\[([*/]?)(\d+)(?:->(\d+))?\]$/.exec(label);
+    if (!match)
+        throw new Error(`Unknown button: ${label}`);
+    const [, operator, a] = match;
+    const b: string | undefined = match[3];
+    if (b !== undefined)
+        return value => Number(String(value).replaceAll(a, b));
+    switch (operator) {
+        case "*": return value => value * Number(a);
+        case "/": return value => Math.floor(value / Number(a));
+        default: return value => Number(`${value}${a}`); // appending to 0 gives "0a", which reads as a
+    }
 }
 
-const depth: number = 10;
-
-const uniqueValuesDone: Set<number> = new Set();
-const uniqueValuesTodo: Set<number> = new Set();
-uniqueValuesTodo.add(0);
-
-let depthCounter = 0;
-while (uniqueValuesTodo.size > 0) {
-    console.log(`Depth: ${depthCounter}, Todo: ${uniqueValuesTodo.size}, Done: ${uniqueValuesDone.size}`);
-    
-    const currentValues = Array.from(uniqueValuesTodo);
-    for (const value of currentValues) {
-        for (const button of buttons) {
-            const newValue = applyButton(value, button);
-            if (!uniqueValuesDone.has(newValue) && !uniqueValuesTodo.has(newValue)) {
-                uniqueValuesTodo.add(newValue);
-            }
-        }
-        uniqueValuesDone.add(value);
-        uniqueValuesTodo.delete(value);
-    }
-    depthCounter++;
+/** Presses `button` on `value`; a press that would need more than four digits does nothing. */
+function press(button: Button, value: number): number {
+    const next = button(value);
+    return next > MAX_VALUE ? value : next;
 }
 
-const total: number = Array.from(uniqueValuesDone).reduce((acc, val) => acc + val, 0);
+const buttons: Button[] = labels.map(parseButton);
 
-// console.log(uniqueValuesByDepth);
+// Breadth-first: each round presses every button on the values first reached in the round before, until nothing new comes up.
+let reachable = new Set<number>([0]);
+let frontier = reachable;
+while (frontier.size > 0) {
+    frontier = new Set(frontier.values().flatMap(value => buttons.map(button => press(button, value)))).difference(reachable);
+    reachable = reachable.union(frontier);
+}
+
+const total: number = reachable.values().reduce((sum, value) => sum + value, 0);
 console.log(`Answer: ${total}`);
 
-// personal solution: 8119
+// personal solution: 45651060
